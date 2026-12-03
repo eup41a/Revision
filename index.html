@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ревизия коктейлей</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: одна колонка карточек-строк: название, порция, литры, результат. Результат в порциях крупнее всего. */
+  :root {
+    --bg:#efe6d2; --card:#f8f4e9; --line:#dccfb0; --ink:#2a2d42; --muted:#69776a;
+    --accent:#434b69; --accent-ink:#ffffff; --field:#ffffff; --danger:#b04a4a;
+    --font:"Inter",-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#1d2030; --card:#272b3f; --line:#3a4059; --ink:#ece8dc; --muted:#9aa89a;
+      --accent:#8d9bd0; --accent-ink:#171a29; --field:#1d2030; --danger:#e08585; color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#1d2030; --card:#272b3f; --line:#3a4059; --ink:#ece8dc; --muted:#9aa89a;
+    --accent:#8d9bd0; --accent-ink:#171a29; --field:#1d2030; --danger:#e08585; color-scheme:dark;
+  }
+  * { box-sizing:border-box; }
+  body { background:var(--bg); color:var(--ink); font-family:var(--font); font-size:15px;
+    padding-block:16px 40px; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  .wrap { max-width:860px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 4px; text-wrap:balance; }
+  .sub { color:var(--muted); font-size:13px; line-height:1.45; margin-bottom:14px; max-width:65ch; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  button { font:inherit; font-size:14px; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  button.warn { border-color:var(--danger); color:var(--danger); }
+  button:active { opacity:.7; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .tablewrap { overflow-x:auto; }
+  table { width:100%; border-collapse:separate; border-spacing:0 8px; }
+  th { text-align:left; font-size:12px; font-weight:600; letter-spacing:.03em; text-transform:uppercase; color:var(--muted); padding:0 8px; }
+  td { background:var(--card); padding:8px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); vertical-align:middle; }
+  td:first-child { border-left:1px solid var(--line); border-radius:12px 0 0 12px; }
+  td:last-child { border-right:1px solid var(--line); border-radius:0 12px 12px 0; width:44px; text-align:center; }
+  input, textarea { font:inherit; font-size:15px; width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--field); color:var(--ink); }
+  input.name { font-weight:600; border-color:transparent; background:transparent; padding-left:0; min-width:120px; }
+  input.name:focus { background:var(--field); border-color:var(--line); padding-left:8px; }
+  .num { width:84px; font-variant-numeric:tabular-nums; }
+  .res { font-size:22px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .rest { font-size:11px; color:var(--muted); white-space:nowrap; }
+  .del { background:none; border:none; color:var(--danger); font-size:20px; padding:4px 6px; }
+  .del.sure { font-size:12px; border:1px solid var(--danger); border-radius:8px; }
+  #summary[hidden] { display:none; }
+  #summary { position:fixed; inset:0; z-index:30; background:var(--bg); display:flex; flex-direction:column;
+    padding-top:max(14px, env(safe-area-inset-top, 0px)); padding-bottom:max(12px, env(safe-area-inset-bottom, 0px));
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  #summary .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; }
+  #summary h2 { font-size:18px; margin:0; }
+  #summary .date { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; }
+  #slist { flex:1; min-height:0; display:flex; flex-direction:column; border-top:1px solid var(--line); }
+  #slist .srow { flex:1 1 0; min-height:0; max-height:52px; display:flex; align-items:center; justify-content:space-between; gap:12px;
+    border-bottom:1px solid var(--line); font-size:clamp(11px, 2.6vh, 18px); }
+  #slist .srow b { font-size:clamp(13px, 3.4vh, 24px); font-variant-numeric:tabular-nums; }
+  #summary .back { margin-top:10px; align-self:flex-start; }
+  #panel[hidden] { display:none; }
+  #panel { position:fixed; inset:0; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center;
+    padding:16px; z-index:20; }
+  #panel .box { background:var(--card); border-radius:16px; padding:16px; width:100%; max-width:560px; border:1px solid var(--line); }
+  #panel textarea { height:240px; font:13px/1.4 ui-monospace,Menlo,monospace; white-space:pre; }
+  #panel .steps { font-size:13px; color:var(--muted); line-height:1.5; margin:6px 0 10px; }
+  @media (max-width:560px) { .num { width:68px; } td { padding:8px 6px; } th { padding:0 6px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+
+</head>
+<body>
+<div class="wrap">
+  <h1>Ревизия коктейлей</h1>
+  <div class="sub">Введите остаток в литрах, можно суммой (0,6+0,6). Порции считаются сами, округление вниз. Данные хранятся в этом браузере.</div>
+
+  <div class="bar">
+    <button class="primary" id="add">+ Коктейль</button>
+    <button id="share">Поделиться файлом</button>
+    <button id="copy">Копировать таблицу</button>
+    <button id="clear">Обнулить остатки</button>
+  </div>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Коктейль</th><th>Порция, мл</th><th>Остаток, л</th><th>Порций</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="bar" style="margin-top:12px"><button class="primary" id="finish">Завершить</button></div>
+</div>
+
+<div id="summary" hidden>
+  <div class="top"><h2>Остатки в порциях</h2><span class="date" id="sdate"></span></div>
+  <div id="slist"></div>
+  <button class="back" id="back">Вернуться к таблице</button>
+</div>
+
+<div id="panel" hidden>
+  <div class="box">
+    <b id="ptitle">Таблица для отчёта</b>
+    <div class="steps" id="pmsg"></div>
+    <textarea id="tsv" readonly></textarea>
+    <div class="bar" style="margin:10px 0 0">
+      <button class="primary" id="copyPanel">Копировать</button>
+      <button id="closePanel">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY = 'revision-cocktails-v1';
+const DEFAULTS = [
+  ['Хон шу',100,''],['Ритуал',80,''],['Гармония',110,''],['Зелёные наслаждения',110,''],
+  ['Цветок персика',115,''],['Тай',130,''],['Ханами',90,''],['Мерида',110,''],
+  ['Син фу',115,''],['99',110,''],['Самье',110,''],
+  ['Акогаре (Страстное желание)',100,''],['Хоннэ (Скрытая Истина)',90,''],
+  ['Нацукаси (Ностальгическая нежность)',75,''],['Хагоромо (Мимолетная загадка)',100,''],
+  ['Кагаяки (Внутреннее сияние)',90,''],['Тен-Тей',110,'']
+].map(([name,ml,liters]) => ({name, ml, liters}));
+
+let data;
+try { data = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
+if (!Array.isArray(data) || !data.length) data = DEFAULTS;
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e) {} }
+function num(v) { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; }
+function sumL(v) { return String(v).split('+').reduce((s, p) => s + num(p), 0); }
+function litersOf(r) { return Math.round(sumL(r.liters) * 1000) / 1000; }
+function calc(r) {
+  const ml = num(r.ml), l = litersOf(r);
+  if (ml <= 0 || l <= 0) return {p:0, rest:0};
+  const total = l * 1000;
+  const p = Math.floor(total / ml + 1e-9);
+  return {p, rest: Math.round(total - p * ml)};
+}
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function fmt(n) { return String(n).replace('.', ','); }
+
+let armed = null, armTimer = null;
+function arm(key, el, text, action) {
+  if (armed === key) { clearTimeout(armTimer); armed = null; action(); return; }
+  armed = key; el.dataset.old = el.textContent; el.textContent = text; el.classList.add('sure');
+  clearTimeout(armTimer);
+  armTimer = setTimeout(() => { armed = null; el.textContent = el.dataset.old; el.classList.remove('sure'); }, 3000);
+}
+
+function render() {
+  document.getElementById('rows').innerHTML = data.map((r,i) => `
+    <tr>
+      <td><input id="n${i}" class="name" data-i="${i}" data-f="name" value="${esc(r.name)}" placeholder="Название"></td>
+      <td><input id="m${i}" class="num" inputmode="decimal" data-i="${i}" data-f="ml" value="${esc(r.ml)}"></td>
+      <td><input id="l${i}" class="num" inputmode="text" autocomplete="off" data-i="${i}" data-f="liters" value="${esc(r.liters)}" placeholder="0,6+0,6"><div class="rest" id="s${i}"></div></td>
+      <td><div class="res" id="p${i}"></div><div class="rest" id="r${i}"></div></td>
+      <td><button class="del" data-del="${i}" title="Удалить" aria-label="Удалить">×</button></td>
+    </tr>`).join('');
+  update();
+}
+function update() {
+  data.forEach((r,i) => {
+    const c = calc(r);
+    document.getElementById('p'+i).textContent = c.p;
+    document.getElementById('r'+i).textContent = c.rest > 0 ? 'ещё ' + c.rest + ' мл' : '';
+    document.getElementById('s'+i).textContent = String(r.liters).includes('+') ? '= ' + fmt(litersOf(r)) + ' л' : '';
+  });
+}
+
+document.getElementById('rows').addEventListener('input', e => {
+  const t = e.target; if (!t.dataset.f) return;
+  data[t.dataset.i][t.dataset.f] = t.value; save(); update();
+});
+document.getElementById('rows').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const i = +b.dataset.del;
+  arm('del'+i, b, 'Удалить?', () => { data.splice(i,1); save(); render(); });
+});
+document.getElementById('add').onclick = () => {
+  data.push({name:'', ml:100, liters:''}); save(); render();
+  const n = document.querySelectorAll('input.name'); n[n.length-1].focus();
+};
+document.getElementById('clear').onclick = e => {
+  arm('clear', e.currentTarget, 'Точно обнулить?', () => { data.forEach(r => r.liters = ''); save(); render(); e.currentTarget.textContent = 'Обнулить остатки'; e.currentTarget.classList.remove('sure'); });
+};
+
+/* ---------- экспорт ---------- */
+const HEAD = ['Название','Объём порции, мл','Остаток, л','Остаток, порций'];
+function rowsOut() { return data.map(r => [r.name, num(r.ml), litersOf(r), calc(r).p]); }
+
+function tsvText() {
+  return [HEAD, ...rowsOut().map(r => [r[0], r[1], fmt(r[2]), r[3]])].map(l => l.join('\t')).join('\n');
+}
+function htmlTable() {
+  const td = v => '<td>' + String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</td>';
+  return '<table><thead><tr>' + HEAD.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+    rowsOut().map(r => '<tr>' + td(r[0]) + td(r[1]) + td(fmt(r[2])) + td(r[3]) + '</tr>').join('') + '</tbody></table>';
+}
+
+/* минимальный .xlsx: zip без сжатия + один лист */
+const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const u16 = n => [n & 255, (n >> 8) & 255], u32 = n => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+  files.forEach(f => {
+    const name = enc.encode(f.name), d = enc.encode(f.text), crc = crc32(d);
+    const common = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(d.length), ...u32(d.length), ...u16(name.length), ...u16(0)];
+    parts.push(new Uint8Array([0x50,0x4b,3,4, ...common]), name, d);
+    central.push(new Uint8Array([0x50,0x4b,1,2, ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), name);
+    off += 30 + name.length + d.length;
+  });
+  const cdSize = central.reduce((s, p) => s + p.length, 0);
+  const end = new Uint8Array([0x50,0x4b,5,6, 0,0,0,0, ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(off), 0,0]);
+  return new Blob([...parts, ...central, end], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function xlsxBlob() {
+  const x = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const cell = (v, c, r) => typeof v === 'number'
+    ? `<c r="${c}${r}"><v>${v}</v></c>` : `<c r="${c}${r}"${r === 1 ? ' s="1"' : ''} t="inlineStr"><is><t>${x(v)}</t></is></c>`;
+  const all = [HEAD, ...rowsOut()];
+  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<cols><col min="1" max="1" width="40" customWidth="1"/><col min="2" max="4" width="18" customWidth="1"/></cols><sheetData>' +
+    all.map((row, i) => `<row r="${i+1}">` + row.map((v, j) => cell(v, 'ABCD'[j], i+1)).join('') + '</row>').join('') + '</sheetData></worksheet>';
+  const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  return zip([
+    {name:'[Content_Types].xml', text:'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {name:'_rels/.rels', text:`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {name:'xl/workbook.xml', text:`<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="Ревизия" sheetId="1" r:id="rId1"/></sheets></workbook>`},
+    {name:'xl/_rels/workbook.xml.rels', text:`<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`},
+    {name:'xl/styles.xml', text:'<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>'},
+    {name:'xl/worksheets/sheet1.xml', text:sheet}
+  ]);
+}
+window.__xlsxBlob = xlsxBlob;
+
+function showPanel(msg) {
+  document.getElementById('pmsg').innerHTML = msg;
+  const t = document.getElementById('tsv'); t.value = tsvText();
+  document.getElementById('copyPanel').textContent = 'Копировать';
+  document.getElementById('panel').hidden = false;
+}
+async function copyTable() {
+  const html = htmlTable(), text = tsvText();
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([html], {type:'text/html'}),
+      'text/plain': new Blob([text], {type:'text/plain'})
+    })]);
+    return true;
+  } catch(e) {}
+  try { await navigator.clipboard.writeText(text); return true; } catch(e) {}
+  const t = document.getElementById('tsv'); t.value = text; t.select();
+  try { return document.execCommand('copy'); } catch(e) { return false; }
+}
+const HOWTO = 'В Google Таблицах нажмите на пустую ячейку A1 (не двойным нажатием), затем удерживайте и выберите «Вставить». Таблица разложится по столбцам.';
+document.getElementById('copy').onclick = async e => {
+  const b = e.currentTarget, ok = await copyTable();
+  if (ok) { b.textContent = 'Скопировано ✓'; setTimeout(() => b.textContent = 'Копировать таблицу', 2000); showPanel('Таблица скопирована. ' + HOWTO); }
+  else showPanel('Не удалось скопировать автоматически. Выделите текст ниже и скопируйте вручную. ' + HOWTO);
+};
+document.getElementById('share').onclick = async () => {
+  const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  let dl = null;
+  try { dl = await claude.use('downloads'); } catch(e) {}
+  if (dl) {
+    try { await dl.save({filename:'revision.xlsx', data:xlsxBlob()}); return; }
+    catch(err) { if (err && err.code === 'declined') return; }
+  }
+  const file = new File([xlsxBlob()], 'revision.xlsx', {type});
+  if (navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file], title:'Ревизия'}); return; }
+    catch(err) { if (err.name === 'AbortError') return; }
+  }
+  const ok = await copyTable();
+  showPanel('Файл сохранить не удалось. ' + (ok ? 'Таблица скопирована. ' : '') + HOWTO);
+};
+document.getElementById('finish').onclick = () => {
+  const rows = data.filter(r => String(r.name).trim());
+  document.getElementById('slist').innerHTML = rows.map(r =>
+    '<div class="srow"><span>' + esc(r.name) + '</span><b>' + calc(r).p + '</b></div>').join('');
+  document.getElementById('sdate').textContent = new Date().toLocaleDateString('ru-RU', {day:'numeric', month:'long', year:'numeric'});
+  document.getElementById('summary').hidden = false;
+};
+document.getElementById('back').onclick = () => document.getElementById('summary').hidden = true;
+document.getElementById('closePanel').onclick = () => document.getElementById('panel').hidden = true;
+document.getElementById('copyPanel').onclick = async () => {
+  const ok = await copyTable();
+  document.getElementById('copyPanel').textContent = ok ? 'Скопировано ✓' : 'Выделите текст вручную';
+};
+
+render();
+</script>
+
+</body>
+</html>
